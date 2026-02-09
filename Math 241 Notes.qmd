@@ -1,0 +1,423 @@
+---
+title: "Math 241 Notes"
+format: html
+editor: visual
+---
+
+## Quarto
+
+Quarto enables you to weave together content and executable code into a finished document. To learn more about Quarto see <https://quarto.org>.
+
+## Running Code
+
+When you click the **Render** button a document will be generated that includes both content and the output of embedded code. You can embed code like this:
+
+```{r}
+1 + 1
+```
+
+You can add options to executable code like this
+
+```{r}
+#| echo: false
+2 * 2
+```
+
+The `echo: false` option disables the printing of code (only output is displayed).
+
+# Math 241 - Class Notes
+
+## Week 1
+
+### January 28th (Wednesday)
+
+#### *Language of Graphics*
+
+-   **data** is the dataset that contains the data
+
+-   **geom** is the geometric shape that the data is mapped to (lines, bars, points, text, etc.)
+
+-   **aes** is aesthetics - visual properties of the geom (x position, y position, color/fill/shape)
+
+-   **coord** is coordinates (cartesian, polar, geographic)
+
+-   **scale** is how data is mapped to visual values of the aesthetic (particular colors, linear)
+
+    -   Visual values, but doesn't change the way the data is separated or graphed
+
+-   **guide** is the legend to help users convert visual information back into data
+
+#### *Geoms vs Names*
+
+-   Focus on shapes to identify graphs and how variables are mapped to those shapes
+
+    -   Bar charts are for categorical/discrete vs histograms for quantitative/continuous
+
+#### *Aesthetic Mapping and Variable Types*
+
+-   Position/location, length, area, angle, shapes, color shade, color hue
+
+    -   Color can be used for different variable types:
+
+        -   Sequential color: ordered data with one direction (ex. lighter to darker)
+
+        -   Diverging color: ordered data with two directions (ex. natural center with two different colors getting darker directionally)
+
+        -   Qualitative color: no natural order to data
+
+-   People are the best at comparisons involving position, length, and angle (less so than position and length)
+
+-   People are worse at comparing area (with irregular shapes in particular), volume, color shade, color hue
+
+-   **Principle of proportional ink** says that shaded areas need to be proportional to the data values
+
+    -   Bars on a linear scale should start at zero
+
+    -   Hard with spatial data because "land doesn't vote, people do"
+
+    -   High data to ink ratio
+
+#### *Contextualizing Information*
+
+-   Consider including a title, subtitle with author and data source, caption with key points, legends with units, axis labels with units
+
+#### *Color contrast ratio*
+
+```{r}
+library(coloratio)
+cr_get_ratio(hexcode,hexcode)
+```
+
+Shows ratio of contrast, try to get around ratio of 4.5
+
+## Week 2
+
+### February 2nd (Monday) - Using ggplot2
+
+#### *ggplot2 Syntax*
+
+```{r}
+ggplot(data = ---, mapping = aes(---)) +
+  geom_---(---) + 
+  coord_---() + 
+  scale_---_---() +
+  ---
+#OR
+data %>%
+  ggplot(mapping = aes())+
+  geom ...
+```
+
+```{r}
+#Example
+library(mosaicData)
+library(tidyverse)
+data(Births2015)
+
+#Simple example plot
+ggplot(data=Births2015,
+       mapping=aes(x=date,y=births))+
+  geom_point()
+
+#Trying to determine a day of the week trends
+##Data structure w/ dyplr function
+glimpse(Births2015)
+
+##Adding days of the week
+ggplot(data=Births2015,
+       mapping=aes(x=date,y=births,
+                   color=day_of_week))+
+  geom_point()
+###But clearly there's a problem here because it's treating day of week as continuous and using a continuous color scale and sequential color
+##Try:
+ggplot(data=Births2015,
+       mapping=aes(x=date,y=births,
+                   color=wday))+
+  geom_point()+
+  theme(legend.position="bottom")
+
+```
+
+```{r}
+#What if we were interested in different info, like direction? Use different cue or geom
+
+#geom_line() may show trends
+
+#geom_point() and geom_line() simultaneously can show points and direction 
+
+#Notably, ggplot geom function inherits aesthetics, meaning that any geom function will look above into the ggplot(mapping=aes(x)) for example to get the aesthetic information
+
+#But this can be turned off if you want different aesthetics for each geom using inherit.aes = FALSE
+
+#Geoms won't inherit aesthetics from other geoms, will just inherit from mapping/ggplot
+```
+
+```{r}
+#Using coordinate planes
+library(lubridate)
+
+ggplot(data = Births2015, 
+       mapping = aes(x = date, y = births, 
+                     color = wday)) + 
+  geom_line() + 
+  geom_point() +
+  theme(legend.position = "bottom") +
+  coord_cartesian(xlim = 
+                    as_date(c("2015-01-01",
+                              "2015-01-31")))
+```
+
+```{r}
+#Coloring specific points
+##Use to see which colors are in base R
+colors()
+##If we want to change all points into midnightblue? We can set colors within the geom function rather than mapping them to an aesthetic
+ggplot(data = Births2015, 
+       mapping = aes(x = date, y = births)) + 
+  geom_point(color="midnightblue") +
+  theme(legend.position = "bottom")
+```
+
+```{r}
+#Consider layer order
+##If you use geom(assignment) it will overwrite the data aesthetics outlined in ggplot, but this isn't iterative down the plot so if geom() is left blank, it'll go up to the aes in ggplot, not the set change in a previous geom() 
+```
+
+```{r}
+#ggplot cheat sheat available:
+#https://raw.githubusercontent.com/rstudio/cheatsheets/main/data-visualization.pdf
+#Using ?function to get help for any function but works for all ggplots
+#Or in topbar Help > Cheatsheets > ggplot2 visualization
+```
+
+-   To add a curve:
+
+    -   Can use geom_smooth
+
+        -   method="lm" makes straight lines
+
+        -   Not including a specific method uses loess
+
+        -   Can set your own formula
+
+```{r}
+#Example with categorical variables
+movies <- readr::read_csv('https://raw.githubusercontent.com/rfordatascience/tidytuesday/master/data/2021/2021-03-09/movies.csv') %>%
+  filter(rated %in% c("R", "PG-13", "PG", "G"))
+glimpse(movies)
+
+##Try a barchart
+ggplot(data=movies,
+       mapping=aes(x=binary))+
+  geom_bar()
+##geom_bar will automatically pick "count" as your y axis
+##Using geom_col works on aggregated data and needs an x and y aes (which can be count, but the dataset itself must be an aggregate), example:
+movies_ag <- count(movies,rated,binary)
+movies_ag
+
+#Two categorical variables
+ggplot(data=movies,
+       mapping=aes(x=rated,
+                   fill=binary))+
+  geom_bar()
+#Can make the y axis proportion (fill) for cross-categorical comparison
+ggplot(data=movies,
+       mapping=aes(x=rated,
+                   fill=binary))+
+  geom_bar(position="fill")
+
+#Can make the y axis dodge for within category comparison 
+ggplot(data=movies,
+       mapping=aes(x=rated,
+                   fill=binary))+
+  geom_bar(position="dodge")
+
+#More cross and within category comparison
+movies_ag
+ggplot(data = movies_ag,
+       mapping = aes(x = rated,
+                     y = binary,
+                     fill = n)) + 
+  geom_tile(color="white")
+##Using a different color scale:
+ggplot(data = movies_ag,
+       mapping = aes(x = rated,
+                     y = binary,
+                     fill = n)) + 
+  geom_tile()+
+  scale_fill_viridis_c(direction=1)
+###distiller package is good for continuous and brewer package is good for categorical 
+```
+
+```{r}
+#Visualizing distributions
+ggplot(movies, aes(x=budget))+
+  geom_histogram()
+##ggplot uses 30 bins by default for histograms
+ggplot(movies, aes(x=budget))+
+  geom_histogram(bins=50,
+                 color="white",
+                 fill="darkcyan")
+###Could also use binwidth 
+```
+
+### February 4 (Wednesday) - Graphing Context
+
+```{r}
+#install.packages("tinytex")
+library(tinytex)
+install_tinytex()
+```
+
+#### Adding More Information to Graphs
+
+```{r}
+ggplot(data = Births2015,
+       mapping = aes(x = date, y = births,
+                     color = wday)) + 
+  geom_point()
+
+#Adding scales - create date breaks by using scale_x_date and see options using ?scale_x_date.
+##Rescale y axis using seq(minimum, maximum, by = interval)
+ggplot(data = Births2015,
+       mapping = aes(x = date, y = births,
+                     color = wday)) + 
+  geom_point() +
+  scale_x_date(date_labels = "%b",
+               date_breaks = "1 month") +
+  scale_y_continuous(breaks = seq(6000,
+                            14000, by = 500)) +
+  scale_color_brewer(type = "qual",
+                     palette = 1)
+
+#Labeling using labs()
+##Aesthetics include x, y, title, subtitle/caption, color
+
+ggplot(data = Births2015,
+       mapping = aes(x = date, y = births,
+                     color = wday)) + 
+  geom_point() +
+  scale_x_date(date_labels = "%b",
+               date_breaks = "1 month") +
+  scale_y_continuous(breaks = seq(6000,
+                            14000, by = 500)) +
+  scale_color_brewer(type = "qual",
+                     palette = 1)+
+  labs(x="Date", y="Number of Births in the US", color="Week Days")
+```
+
+#### Additional Context using Lubridate
+
+It can be helpful using a smaller dataset as your contextual dataset that will be plotted on top of the original data.
+
+```{r}
+library(lubridate)
+holidays <- 
+  data.frame(date = ymd("2015-01-01","2015-05-25", "2015-07-04",
+                        "2015-12-25", "2015-11-26", "2015-12-24",
+                        "2015-09-07"), 
+            occasion = c("New Year", "Memorial Day", 
+                         "Independence Day", "Christmas",
+                         "Thanksgiving", "Christmas Eve", 
+                         "Labor Day"),
+            emoji = c("1f389", "1f396", "1f386", "1f384", 
+                      "1f983", "1f381", "1f477"))
+holidays <- left_join(holidays, Births2015)
+
+#Columns in dataframes are vectors
+```
+
+#### Options for Context with Two Datasets
+
+```{r}
+ggplot(data = Births2015,
+       mapping = aes(x = date, y = births,
+                     color = wday)) + 
+  geom_point() + 
+  geom_point(data = holidays, 
+             mapping = aes(x = date, y = births), 
+             color = "black", size = 3)
+
+#Adding text:
+ggplot(data = Births2015,
+       mapping = aes(x = date, y = births,
+                     color = wday)) + 
+  geom_point() + 
+  geom_text(data=holidays,
+            mapping = aes(label=occasion))
+
+#This creates little letters over the legend, which is odd. And the text overlaps a bit.
+##Install ggrepel
+library(ggrepel)
+ggplot(data = Births2015,
+       mapping = aes(x = date, y = births,
+                     color = wday)) + 
+  geom_point() + 
+  geom_text_repel(data=holidays,
+            mapping = aes(label=occasion),
+            show.legend = FALSE)
+
+#Circle the holidays - this is a layer order thing where you're putting points down that are circles layered on top of each other
+##Suggest using shape, may be able to find a shape that marks a point well without this layering
+ggplot(data = Births2015,
+       mapping = aes(x = date, y = births,
+                     color = wday)) + 
+  geom_point(size = 6, color = "black",
+             data = holidays) + 
+  geom_point(size = 5, color = "grey90",
+             data = holidays) + 
+  geom_point()
+
+#Annotating
+ggplot(data = Births2015,
+       mapping = aes(x = date, y = births,
+                     color = wday)) + 
+  geom_point(size = 6, color = "black",
+             data = holidays) + 
+  geom_point(size = 5, color = "grey90",
+             data = holidays) + 
+  geom_point()+
+  annotate("text", x = as_date("2015-09-01"),
+           y=7500, label = "Holidays",
+           color= "black", size = 5)
+
+#Can also annotate with more than text. With segments, you need to pick the beginning and end of a line by mapping to a specific point
+ggplot(data = Births2015,
+       mapping = aes(x = date, y = births,
+                     color = wday)) + 
+  geom_point(size = 6, color = "black",
+             data = holidays) + 
+  geom_point(size = 5, color = "grey90",
+             data = holidays) + 
+  geom_point() + 
+  annotate("segment", colour = "black",
+           x = as_date("2015-09-01"), 
+           xend = holidays$date,
+           y = 6800, yend = holidays$births, 
+           size = 1, alpha = 0.2, arrow = arrow())+ 
+  annotate("text", x = as_date("2015-09-01"),
+           y = 7500, label = "Holidays",
+           color="black", size=5)
+
+#Adding a label by creating a dataframe
+# Create a story label
+label_data <- data.frame(
+  date = ymd("2015-01-01"),
+  births = max(Births2015$births),
+  label = "The frequency of births on holidays \nfollows weekend \ntrends."
+)
+
+ggplot(data = Births2015,
+       mapping = aes(x = date, y = births,
+                     color = wday)) +
+  geom_point() +
+  geom_text(mapping = aes(label = label),
+            data = label_data, 
+            color = "black", vjust = "top",
+            hjust = "left")
+###Vjust: vertical adjustment, Hjust: horizontal adjustment 
+```
+
+## Week 3
+
+### February 9th (Monday) - Data Wrangling and Reproducible Workflow
